@@ -9,6 +9,11 @@ const operationPattern = /^[a-z0-9-]{16,64}$/i;
 const maxItems = 30;
 const maxRecords = 5000;
 export const importBodyLimit = 1024 * 1024;
+export const defaultOrderType = 'preorder';
+
+export function checkedOrderType(value = defaultOrderType) {
+  return value === 'same-day' || value === 'preorder' ? value : null;
+}
 
 export class LobbyImportError extends Error {}
 
@@ -69,6 +74,8 @@ export function prepareLobbySnapshot(snacks, requests = []) {
   const orders = checkedArray(snacks.orders, maxRecords, 'Invalid Lobby order list.').map((order, index) => {
     const invalid = `Invalid Lobby order at row ${index + 1}.`;
     invariant(object(order) && orderStatuses.includes(order.status) && object(order.items), invalid);
+    const orderType = checkedOrderType(order.orderType);
+    invariant(orderType, invalid);
     const entries = Object.entries(order.items);
     invariant(entries.length > 0 && entries.length <= maxItems && entries.every(([id, quantity]) =>
       ITEM_ID_PATTERN.test(id) && Number.isInteger(quantity) && quantity >= 1 && quantity <= 20), invalid);
@@ -76,7 +83,7 @@ export function prepareLobbySnapshot(snacks, requests = []) {
     return {
       id: identifier(order.id, idPattern, orderIds, invalid), name: text(order.name, 60, invalid),
       payer: text(order.payer ?? '', 40, invalid, true), payTo: text(order.payTo ?? '', 40, invalid, true),
-      items: Object.fromEntries(entries), status: order.status, createdAt: timestamp(order.createdAt, invalid),
+      items: Object.fromEntries(entries), orderType, status: order.status, createdAt: timestamp(order.createdAt, invalid),
       operation: operation(order.operation, orderOperations),
     };
   });

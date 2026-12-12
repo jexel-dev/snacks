@@ -69,9 +69,9 @@ function renderAdmin(data, updateForm = false) {
     return `<li data-order-id="${escape(order.id)}">
       <div><strong>${name}</strong><p>${lines} · ${receiptTotal(order)}</p>
         <p class="note">Cash App ${escape(order.payer)} → ${escape(order.payTo)}</p></div>
-      <div class="actions"><select data-status aria-label="Status for ${name}">${options(Object.keys(statuses), order.status)}</select>
+      <div class="actions">${orderTypeTag(order)}<select data-status aria-label="Status for ${name}">${options(Object.keys(statuses), order.status)}</select>
         <button type="button" data-order-delete>Delete</button></div></li>`;
-  }).join('') || '<li class="note">No preorders.</li>');
+  }).join('') || '<li class="note">No orders.</li>');
   refreshAdminBlock('[data-edit-requests]', [...data.requests].reverse().filter(request => request.status === 'Open').map(request =>
     `<li><div><strong>${escape(request.title)}</strong><p>${escape(request.details)}</p></div>
     <button type="button" data-resolve="${escape(request.id)}">Resolve</button></li>`).join('') || '<li class="note">No open requests.</li>');
@@ -104,7 +104,7 @@ adminLogin.addEventListener('submit', async event => {
         <p class="note" data-admin-menu-note role="status"></p>
         <div class="actions"><button type="button" data-add>Add snack</button><button type="button" data-admin-menu>Reload menu</button>
           <button class="primary" type="submit">Save menu</button></div></form>
-      <h3>Preorders</h3><ul class="rows" data-edit-orders></ul>
+      <h3>Preorder/Order</h3><ul class="rows" data-edit-orders></ul>
       <h3>Snack requests</h3><ul class="rows" data-edit-requests></ul>`;
     adminNote.textContent = '';
     renderAdmin(data, true);
@@ -204,7 +204,7 @@ admin.addEventListener('click', event => {
   if (button.hasAttribute('data-admin-refresh')) changeAdmin(undefined, 'Orders and requests refreshed.');
   if (button.hasAttribute('data-admin-signout')) { signOut(); adminNote.textContent = 'Signed out.'; }
   if (button.hasAttribute('data-resolve')) changeAdmin({ action: 'resolve-request', id: button.dataset.resolve }, 'Snack request resolved.');
-  if (button.hasAttribute('data-order-delete') && window.confirm('Delete this preorder?')) {
+  if (button.hasAttribute('data-order-delete') && window.confirm('Delete this order?')) {
     const id = button.closest('[data-order-id]').dataset.orderId;
     changeAdmin({ action: 'delete', id }, 'Order deleted.');
   }

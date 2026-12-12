@@ -236,7 +236,8 @@ function drawReceipts() {
     const order = receiptData.get(id);
     if (!order) return '';
     const label = order.lines.map(line => `${line.quantity} × ${escape(line.name)}`).join(', ');
-    return `<li><span>${label} · ${receiptTotal(order)}</span><span class="status">${escape(statuses[order.status] || order.status)}</span></li>`;
+    return `<li><span>${label} · ${receiptTotal(order)}</span><span class="order-labels">
+      ${orderTypeTag(order)}<span class="status">${escape(statuses[order.status] || order.status)}</span></span></li>`;
   }).join('');
   if (markup !== receiptMarkup) {
     receiptMarkup = markup;
@@ -247,6 +248,11 @@ function drawReceipts() {
 
 function receiptTotal(order) {
   return order.total == null ? 'Total unavailable' : `${money(order.total)}${order.priceEstimated ? ' (estimated)' : ''}`;
+}
+
+function orderTypeTag(order) {
+  const label = order.orderType === 'same-day' ? 'Same-day order' : 'Preorder';
+  return `<span class="order-type">${label}</span>`;
 }
 
 function refreshReceipts(progress = false) {
@@ -267,7 +273,7 @@ async function fetchReceipts() {
     }
   }));
   drawReceipts();
-  setNote(receiptRefreshNote, missing ? 'Some preorder updates are unavailable.' : '');
+  setNote(receiptRefreshNote, missing ? 'Some order updates are unavailable.' : '');
 }
 
 function remember(order) {
@@ -327,11 +333,12 @@ reviewButton.addEventListener('click', async () => {
 });
 
 orderForm.addEventListener('input', () => { $('[data-order-note]').textContent = ''; });
+$('[data-order-type]').addEventListener('change', () => { orderOperation = crypto.randomUUID(); });
 orderForm.addEventListener('submit', async event => {
   event.preventDefault();
   if (ordering || !cart.size || !payTo || checkoutIssue()) return;
   const note = $('[data-order-note]');
-  const { name, payer } = Object.fromEntries(new FormData(orderForm));
+  const { name, payer, orderType } = Object.fromEntries(new FormData(orderForm));
   if (!name.trim() || !payer.trim()) {
     note.textContent = 'Enter your name and the Cash App name you paid from.';
     return;
@@ -343,7 +350,7 @@ orderForm.addEventListener('submit', async event => {
   busy(orderForm, true);
   note.textContent = 'Placing your order…';
   try {
-    const result = await api('/api/order', { body: { name, payer, payTo, items: quantities, expectedTotalCents, operation: orderOperation } });
+    const result = await api('/api/order', { body: { name, payer, payTo, orderType, items: quantities, expectedTotalCents, operation: orderOperation } });
     remember(result.order);
     cart.clear();
     orderOperation = crypto.randomUUID();

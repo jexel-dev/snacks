@@ -99,7 +99,7 @@ test('orders and suggestions survive restart and private data stays behind admin
   const items = DEFAULT_ITEMS.map(item => ({ ...item, stock: 3 }));
   assert.equal((await first.admin({ action: 'items', items })).status, 200);
   const input = makeOrder({ expectedTotalCents: 200 });
-  const secondInput = makeOrder();
+  const secondInput = makeOrder({ orderType: 'same-day' });
   const submit = body => first.get('/api/order', { body });
   const stale = await submit(makeOrder({ expectedTotalCents: 199 }));
   assert.equal(stale.status, 409);
@@ -108,29 +108,38 @@ test('orders and suggestions survive restart and private data stays behind admin
   assert.equal(submitted.status, 200);
   assert.deepEqual(submitted.data, retry.data);
   assert.equal(submitted.data.order.status, 'Pending');
+  assert.equal(submitted.data.order.orderType, 'preorder');
   assert.equal(submitted.data.order.total, 2);
   assert.equal(stock(submitted.data), 3);
-  assert.deepEqual(Object.keys(submitted.data.order).sort(), ['createdAt', 'id', 'lines', 'status', 'total']);
+  assert.deepEqual(Object.keys(submitted.data.order).sort(), ['createdAt', 'id', 'lines', 'orderType', 'status', 'total']);
   assert.equal((await submit({ ...input, name: 'Different Name' })).status, 409);
+  assert.equal((await submit({ ...input, orderType: 'same-day' })).status, 409);
+  assert.equal((await submit(makeOrder({ orderType: null }))).status, 400);
   const other = await submit(secondInput);
   assert.equal(other.status, 200);
+  assert.equal(other.data.order.orderType, 'same-day');
 
   const suggestion = { title: 'Pretzels', details: 'Salted', operation: randomUUID() };
   assert.deepEqual((await first.get('/api/request', { body: suggestion })).data, { ok: true });
   assert.equal((await first.get('/api/request', { body: suggestion })).status, 200);
   const previousAdmin = (await first.admin()).data;
   assert.equal(previousAdmin.orders.length, 2);
+  assert.deepEqual(previousAdmin.orders.map(order => order.orderType), ['preorder', 'same-day']);
   assert.equal(previousAdmin.orders[0].payer, input.payer);
   assert.equal(previousAdmin.requests.length, 1);
   assert.equal((await first.admin({ action: 'resolve-request', id: previousAdmin.requests[0].id })).data.requests[0].status, 'Resolved');
   assert.equal((await first.get('/state.json')).status, 404);
   await first.stop();
+  const priorSchema = JSON.parse(await fs.readFile(dataFile, 'utf8'));
+  delete priorSchema.orders[0].orderType;
+  await fs.writeFile(dataFile, JSON.stringify(priorSchema));
 
   const { admin, get } = await start(t, { dataFile });
   const id = submitted.data.order.id;
   const receipt = `/api/order/${id}`;
   const read = await get(receipt);
   assert.deepEqual(read.data, { order: submitted.data.order });
+  assert.equal((await get(`/api/order/${other.data.order.id}`)).data.order.orderType, 'same-day');
   assert.equal(read.headers.get('Cache-Control'), 'no-store');
   assert.equal((await admin()).data.requests[0].status, 'Resolved');
 
@@ -207,6 +216,7 @@ test('privately imports a Lobby snapshot into an unused hosted store', async t =
   const { data } = await admin();
   assert.equal(stock(data), 3, 'import preserves the already-deducted stock');
   assert.equal(data.orders[0].source, 'lobby');
+  assert.equal(data.orders[0].orderType, 'preorder');
   assert.equal(data.orders[0].priceEstimated, true);
   assert.equal(data.orders[1].total, null);
   assert.equal(data.orders[1].lines[0].name, 'Removed snack');
@@ -245,7 +255,7 @@ test('transfers the current shared store without repricing purchases or forgetti
   const snapshot = prepareLobbySnapshot(snacks, tickets);
   assert.equal((await first.admin({ action: 'import-lobby', snapshot })).status, 200);
   const deleted = makeOrder();
-  const ordered = makeOrder();
+  const ordered = makeOrder({ orderType: 'same-day' });
   const submit = input => first.get('/api/order', { body: input });
   const deletedId = (await submit(deleted)).data.order.id;
   const orderedId = (await submit(ordered)).data.order.id;
@@ -267,6 +277,7 @@ test('transfers the current shared store without repricing purchases or forgetti
   const retryPaid = await next.get('/api/order', { body: ordered });
   assert.equal(retryPaid.data.order.id, orderedId);
   assert.equal(retryPaid.data.order.total, 2);
+  assert.equal(retryPaid.data.order.orderType, 'same-day');
   assert.equal((await next.get(`/api/order/${deletedId}`)).status, 404);
   await assert.rejects(run, /hosted stand already has stored data/);
 });

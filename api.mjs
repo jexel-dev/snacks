@@ -1,6 +1,6 @@
 import { createHash, randomUUID, timingSafeEqual } from 'node:crypto';
 import { DEFAULT_ITEMS, ITEM_ID_PATTERN } from './catalog.mjs';
-import { importBodyLimit, importCounts, LobbyImportError, lobbyStoreData, sharedStoreData } from './snapshot.mjs';
+import { checkedOrderType, defaultOrderType, importBodyLimit, importCounts, LobbyImportError, lobbyStoreData, sharedStoreData } from './snapshot.mjs';
 
 const arts = ['fries', 'candy', 'chips', 'cookie', 'drink'];
 const colors = ['red', 'green', 'blue', 'purple', 'orange', 'pink'];
@@ -173,6 +173,8 @@ function orderQuantities(items) {
 
 function recordOrder(data, body, cashtags) {
   const operation = operationId(body.operation);
+  const orderType = checkedOrderType(body.orderType);
+  if (!orderType) throw new HttpError(400, 'Choose a same-day order or a preorder.');
   if (data.deletedOrders.some(entry => entry.operation === operation)) {
     throw new HttpError(409, 'This order was deleted. Start a new order to try again.');
   }
@@ -183,6 +185,7 @@ function recordOrder(data, body, cashtags) {
   const existing = data.orders.find(order => order.operation === operation);
   if (existing) {
     if (existing.name !== name || existing.payer !== payer || existing.payTo.toLowerCase() !== tag ||
+        (existing.orderType ?? defaultOrderType) !== orderType ||
         JSON.stringify(existing.items) !== JSON.stringify(items)) {
       throw new HttpError(409, 'This order identifier was already used for a different order.');
     }
@@ -207,13 +210,14 @@ function recordOrder(data, body, cashtags) {
     }
   }
   const total = totalCents / 100;
-  const order = { id: randomUUID(), operation, name, payer, payTo, items, lines, total, status: 'Pending', createdAt: new Date().toISOString() };
+  const order = { id: randomUUID(), operation, name, payer, payTo, items, lines, total, orderType,
+    status: 'Pending', createdAt: new Date().toISOString() };
   data.orders.push(order);
   return { order, saved: true };
 }
 
-function publicOrder({ id, status, lines, total, createdAt, priceEstimated }) {
-  return { id, status, lines, total, createdAt, ...(priceEstimated && { priceEstimated }) };
+function publicOrder({ id, status, lines, total, orderType = defaultOrderType, createdAt, priceEstimated }) {
+  return { id, status, lines, total, orderType, createdAt, ...(priceEstimated && { priceEstimated }) };
 }
 
 function recordRequest(data, body) {
@@ -334,7 +338,7 @@ export function createSnacksApi({ store, adminKey = '', cashtags = '', paused = 
   const adminView = data => ({
     ...menuView(data),
     menuVersion: menuVersion(data.items),
-    orders: data.orders.map(({ operation, ...order }) => order),
+    orders: data.orders.map(({ operation, orderType = defaultOrderType, ...order }) => ({ ...order, orderType })),
     requests: data.requests.map(({ operation, ...request }) => request),
   });
 

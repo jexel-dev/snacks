@@ -8,9 +8,9 @@ export function buildSnacksSvg({ html, siteUrl, items = [] }) {
   }
 
   const payload = Buffer.from(html, 'utf8').toString('base64');
-  const description = site ? 'Open the Snacks site to browse the menu and place a preorder.'
+  const description = site ? 'Open the Snacks site to browse the menu and place an order.'
     : 'Snacks menu preview with the complete standalone HTML embedded in this file.';
-  const menu = site ? 'Browse the menu and place a preorder.'
+  const menu = site ? 'Browse the menu and place an order.'
     : items.slice(0, 2).map(item => `${xmlAttribute(item.name)} · ${prices.format(item.price)}`).join('<br/>');
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 340" aria-labelledby="title description">
   <title id="title">Snacks</title>

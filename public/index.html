@@ -102,10 +102,13 @@ h3 { margin-block: 20px 10px; font-size: 1.1rem; }
 .tags label { display: flex; align-items: center; gap: 6px; }
 .tags input { accent-color: var(--yellow); }
 .status { color: var(--yellow); font-weight: 600; }
+.order-labels { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.order-type { padding: 3px 9px; border: 1px solid var(--line); border-radius: 999px; color: var(--ink); font-size: .8rem; font-weight: 600; }
 [data-refresh] { margin-top: 10px; }
 
 .form, .form label { display: grid; gap: 6px; }
 .form { gap: 12px; }
+.form [data-order-type] label { display: flex; }
 .form > button { justify-self: start; }
 input:not([type='radio']), textarea, select { width: 100%; min-width: 0; min-height: 44px; padding: 8px 10px; background: var(--paper); color: var(--ink); border: 1px solid var(--line); border-radius: 8px; }
 textarea { resize: vertical; }
@@ -177,6 +180,13 @@ form[aria-busy='true'] { opacity: .65; }
           <p class="note" data-review-note role="status"></p>
           <button type="button" data-review-cart>Review updated menu</button>
         </div>
+        <fieldset data-order-type>
+          <legend>Order type</legend>
+          <div class="tags">
+            <label><input name="orderType" type="radio" value="same-day" checked> Same-day order</label>
+            <label><input name="orderType" type="radio" value="preorder"> Preorder</label>
+          </div>
+        </fieldset>
         <fieldset data-recipients><legend>Pay to</legend><div class="tags" data-tags></div></fieldset>
         <div class="payment" data-payment>
           <div data-qr hidden></div>
@@ -193,7 +203,7 @@ form[aria-busy='true'] { opacity: .65; }
 
     <div class="bottom">
       <section class="panel" aria-labelledby="receipt-title">
-        <h2 id="receipt-title">Your preorders</h2>
+        <h2 id="receipt-title">Preorder/Order</h2>
         <p class="note" data-receipt-note role="status">Orders placed on this device will appear here.</p>
         <p class="note" data-receipt-refresh-note role="status"></p>
         <ul class="rows" data-receipts></ul>
@@ -485,7 +495,8 @@ function drawReceipts() {
     const order = receiptData.get(id);
     if (!order) return '';
     const label = order.lines.map(line => `${line.quantity} × ${escape(line.name)}`).join(', ');
-    return `<li><span>${label} · ${receiptTotal(order)}</span><span class="status">${escape(statuses[order.status] || order.status)}</span></li>`;
+    return `<li><span>${label} · ${receiptTotal(order)}</span><span class="order-labels">
+      ${orderTypeTag(order)}<span class="status">${escape(statuses[order.status] || order.status)}</span></span></li>`;
   }).join('');
   if (markup !== receiptMarkup) {
     receiptMarkup = markup;
@@ -496,6 +507,11 @@ function drawReceipts() {
 
 function receiptTotal(order) {
   return order.total == null ? 'Total unavailable' : `${money(order.total)}${order.priceEstimated ? ' (estimated)' : ''}`;
+}
+
+function orderTypeTag(order) {
+  const label = order.orderType === 'same-day' ? 'Same-day order' : 'Preorder';
+  return `<span class="order-type">${label}</span>`;
 }
 
 function refreshReceipts(progress = false) {
@@ -516,7 +532,7 @@ async function fetchReceipts() {
     }
   }));
   drawReceipts();
-  setNote(receiptRefreshNote, missing ? 'Some preorder updates are unavailable.' : '');
+  setNote(receiptRefreshNote, missing ? 'Some order updates are unavailable.' : '');
 }
 
 function remember(order) {
@@ -576,11 +592,12 @@ reviewButton.addEventListener('click', async () => {
 });
 
 orderForm.addEventListener('input', () => { $('[data-order-note]').textContent = ''; });
+$('[data-order-type]').addEventListener('change', () => { orderOperation = crypto.randomUUID(); });
 orderForm.addEventListener('submit', async event => {
   event.preventDefault();
   if (ordering || !cart.size || !payTo || checkoutIssue()) return;
   const note = $('[data-order-note]');
-  const { name, payer } = Object.fromEntries(new FormData(orderForm));
+  const { name, payer, orderType } = Object.fromEntries(new FormData(orderForm));
   if (!name.trim() || !payer.trim()) {
     note.textContent = 'Enter your name and the Cash App name you paid from.';
     return;
@@ -592,7 +609,7 @@ orderForm.addEventListener('submit', async event => {
   busy(orderForm, true);
   note.textContent = 'Placing your order…';
   try {
-    const result = await api('/api/order', { body: { name, payer, payTo, items: quantities, expectedTotalCents, operation: orderOperation } });
+    const result = await api('/api/order', { body: { name, payer, payTo, orderType, items: quantities, expectedTotalCents, operation: orderOperation } });
     remember(result.order);
     cart.clear();
     orderOperation = crypto.randomUUID();
@@ -735,9 +752,9 @@ function renderAdmin(data, updateForm = false) {
     return `<li data-order-id="${escape(order.id)}">
       <div><strong>${name}</strong><p>${lines} · ${receiptTotal(order)}</p>
         <p class="note">Cash App ${escape(order.payer)} → ${escape(order.payTo)}</p></div>
-      <div class="actions"><select data-status aria-label="Status for ${name}">${options(Object.keys(statuses), order.status)}</select>
+      <div class="actions">${orderTypeTag(order)}<select data-status aria-label="Status for ${name}">${options(Object.keys(statuses), order.status)}</select>
         <button type="button" data-order-delete>Delete</button></div></li>`;
-  }).join('') || '<li class="note">No preorders.</li>');
+  }).join('') || '<li class="note">No orders.</li>');
   refreshAdminBlock('[data-edit-requests]', [...data.requests].reverse().filter(request => request.status === 'Open').map(request =>
     `<li><div><strong>${escape(request.title)}</strong><p>${escape(request.details)}</p></div>
     <button type="button" data-resolve="${escape(request.id)}">Resolve</button></li>`).join('') || '<li class="note">No open requests.</li>');
@@ -770,7 +787,7 @@ adminLogin.addEventListener('submit', async event => {
         <p class="note" data-admin-menu-note role="status"></p>
         <div class="actions"><button type="button" data-add>Add snack</button><button type="button" data-admin-menu>Reload menu</button>
           <button class="primary" type="submit">Save menu</button></div></form>
-      <h3>Preorders</h3><ul class="rows" data-edit-orders></ul>
+      <h3>Preorder/Order</h3><ul class="rows" data-edit-orders></ul>
       <h3>Snack requests</h3><ul class="rows" data-edit-requests></ul>`;
     adminNote.textContent = '';
     renderAdmin(data, true);
@@ -870,7 +887,7 @@ admin.addEventListener('click', event => {
   if (button.hasAttribute('data-admin-refresh')) changeAdmin(undefined, 'Orders and requests refreshed.');
   if (button.hasAttribute('data-admin-signout')) { signOut(); adminNote.textContent = 'Signed out.'; }
   if (button.hasAttribute('data-resolve')) changeAdmin({ action: 'resolve-request', id: button.dataset.resolve }, 'Snack request resolved.');
-  if (button.hasAttribute('data-order-delete') && window.confirm('Delete this preorder?')) {
+  if (button.hasAttribute('data-order-delete') && window.confirm('Delete this order?')) {
     const id = button.closest('[data-order-id]').dataset.orderId;
     changeAdmin({ action: 'delete', id }, 'Order deleted.');
   }

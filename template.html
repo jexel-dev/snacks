@@ -36,6 +36,13 @@
           <p class="note" data-review-note role="status"></p>
           <button type="button" data-review-cart>Review updated menu</button>
         </div>
+        <fieldset data-order-type>
+          <legend>Order type</legend>
+          <div class="tags">
+            <label><input name="orderType" type="radio" value="same-day" checked> Same-day order</label>
+            <label><input name="orderType" type="radio" value="preorder"> Preorder</label>
+          </div>
+        </fieldset>
         <fieldset data-recipients><legend>Pay to</legend><div class="tags" data-tags></div></fieldset>
         <div class="payment" data-payment>
           <div data-qr hidden></div>
@@ -52,7 +59,7 @@
 
     <div class="bottom">
       <section class="panel" aria-labelledby="receipt-title">
-        <h2 id="receipt-title">Your preorders</h2>
+        <h2 id="receipt-title">Preorder/Order</h2>
         <p class="note" data-receipt-note role="status">Orders placed on this device will appear here.</p>
         <p class="note" data-receipt-refresh-note role="status"></p>
         <ul class="rows" data-receipts></ul>

@@ -93,10 +93,13 @@ h3 { margin-block: 20px 10px; font-size: 1.1rem; }
 .tags label { display: flex; align-items: center; gap: 6px; }
 .tags input { accent-color: var(--yellow); }
 .status { color: var(--yellow); font-weight: 600; }
+.order-labels { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.order-type { padding: 3px 9px; border: 1px solid var(--line); border-radius: 999px; color: var(--ink); font-size: .8rem; font-weight: 600; }
 [data-refresh] { margin-top: 10px; }
 
 .form, .form label { display: grid; gap: 6px; }
 .form { gap: 12px; }
+.form [data-order-type] label { display: flex; }
 .form > button { justify-self: start; }
 input:not([type='radio']), textarea, select { width: 100%; min-width: 0; min-height: 44px; padding: 8px 10px; background: var(--paper); color: var(--ink); border: 1px solid var(--line); border-radius: 8px; }
 textarea { resize: vertical; }
