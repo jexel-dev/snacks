@@ -47,4 +47,6 @@ npm run build -- https://your-snacks-host.example/
 
 Share the live URL for orders or open the SVG directly to follow its **Open Snacks site** link. The SVG carries the complete HTML as UTF-8 base64 under `metadata` and can be served by jsDelivr at `https://cdn.jsdelivr.net/gh/OWNER/REPO@COMMIT/public/learn123.svg`.
 
+Before public hosting is ready, `npm run build -- --cdn-preview` builds a shareable menu preview with the same embedded HTML.
+
 `npm test` exercises the API with its own temporary store. Font licenses accompany the embedded fonts.

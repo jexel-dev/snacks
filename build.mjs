@@ -7,7 +7,9 @@ import { DEFAULT_ITEMS } from './server.mjs';
 const require = createRequire(import.meta.url);
 const local = file => new URL(file, import.meta.url);
 const text = file => readFile(local(file), 'utf8');
-const siteUrl = process.argv[2] || process.env.SNACKS_SITE_URL || process.env.RENDER_EXTERNAL_URL || 'http://127.0.0.1:8080/';
+const target = process.argv[2];
+const siteUrl = target === '--cdn-preview' ? undefined
+  : target || process.env.SNACKS_SITE_URL || process.env.RENDER_EXTERNAL_URL || 'http://127.0.0.1:8080/';
 
 async function inlineFont(packageName, name, family, weight) {
   const root = dirname(require.resolve(`${packageName}/package.json`));
@@ -33,7 +35,7 @@ if (/<\/script/i.test(script) || /<\/style/i.test(styles)) {
 }
 const html = template.replace('/* STANDALONE_STYLES */', () => styles)
   .replace('/* STANDALONE_SCRIPT */', () => script);
-const svg = buildSnacksSvg({ html, siteUrl });
+const svg = buildSnacksSvg({ html, siteUrl, items: DEFAULT_ITEMS });
 
 await mkdir(local('public/'), { recursive: true });
 await Promise.all([
