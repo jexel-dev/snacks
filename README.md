@@ -35,9 +35,22 @@ node import-lobby.mjs --shared data/stand.json --target https://your-snacks-host
 
 For a first connection, the import tool accepts `--snacks` and `--requests` paths to the original Lobby files. Both transfers refuse to overwrite an existing store. For a fresh stand, stock starts at zero and admins can set it from either site.
 
-## Publish
+## Deploy on Cloudflare Workers Free
 
-Publish this folder as the root of the Snacks GitHub repository. `render.yaml` configures a single paid web service with a persistent disk and a generated admin key. Set the stand's Cash App recipients as `SNACKS_CASHTAGS` in Render. Retrieve `SNACKS_ADMIN_KEY` from the service's Environment settings and keep it private. The health check is `/healthz`.
+Run Wrangler from the Snacks repo root after signing in to a Cloudflare account on Workers Free. The Worker serves the site on `workers.dev` and keeps the shared inventory and orders in a SQLite-backed Durable Object.
+
+```sh
+npm ci
+npm run build -- --cdn-preview
+npx wrangler login
+npx wrangler deploy
+```
+
+Configure `SNACKS_ADMIN_KEY` and `SNACKS_CASHTAGS` as Worker secrets. Set `SNACKS_PAUSE_WRITES` to `1` while transferring an existing shared store. Confirm the imported data, point Lobby at the Worker URL, and change `SNACKS_PAUSE_WRITES` to `0` to reopen ordering. Use `/healthz` to check the deployment.
+
+## Publish the SVG
+
+Publish this folder as the root of the Snacks GitHub repository.
 
 After the live URL is assigned, rebuild the two files for publication and commit them in the public Snacks repo.
 

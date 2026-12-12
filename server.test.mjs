@@ -3,6 +3,7 @@ import { execFile } from 'node:child_process';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import fs from 'node:fs/promises';
+import { request as httpRequest } from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
@@ -152,15 +153,41 @@ test('orders and suggestions survive restart and private data stays behind admin
 
 test('caps request bodies and failed admin authentication attempts', async t => {
   const directory = await directoryFor(t);
-  const { get } = await start(t, { dataFile: path.join(directory, 'state.json') });
+  const { base, get } = await start(t, { dataFile: path.join(directory, 'state.json') });
   const oversized = { title: 'Pretzels', details: 'a'.repeat(17 * 1024), operation: randomUUID() };
   assert.equal((await get('/api/request', { body: oversized })).status, 413);
+  const chunkedResponse = await new Promise((resolve, reject) => {
+    const request = httpRequest(base + '/api/request', { method: 'POST', headers: { 'Content-Type': 'application/json' } }, response => {
+      response.resume();
+      response.once('end', () => resolve(response.statusCode));
+    });
+    request.on('error', reject);
+    request.write(' '.repeat(10 * 1024));
+    request.end(' '.repeat(10 * 1024));
+  });
+  assert.equal(chunkedResponse, 413);
   for (let attempt = 0; attempt < 8; attempt++) {
     assert.equal((await get('/api/admin', { authorization: 'Bearer wrong' })).status, 401);
   }
   const blocked = await get('/api/admin', { authorization: 'Bearer wrong' });
   assert.equal(blocked.status, 429);
   assert.ok(Number(blocked.headers.get('Retry-After')) > 0);
+});
+
+test('pauses payments and mutations while keeping authorized snapshot imports available', async t => {
+  const directory = await directoryFor(t);
+  const { snacks, tickets } = legacyData();
+  const { admin, get } = await start(t, { dataFile: path.join(directory, 'state.json'), paused: true });
+  assert.deepEqual((await get('/api/menu')).data, { items: DEFAULT_ITEMS, cashtags: [], ordersEnabled: false });
+  assert.equal((await get('/api/order', { body: makeOrder() })).status, 503);
+  assert.equal((await get('/api/request', { body: { title: 'Pretzels', operation: randomUUID() } })).status, 503);
+  assert.equal((await admin({ action: 'items', items: [] })).status, 503);
+  const snapshot = prepareLobbySnapshot(snacks, tickets);
+  assert.equal((await admin({ action: 'import-lobby', snapshot })).status, 200);
+  const view = await admin();
+  assert.deepEqual(view.data.cashtags, []);
+  assert.equal(view.data.orders.length, 2);
+  assert.equal((await get('/healthz')).status, 200);
 });
 
 test('privately imports a Lobby snapshot into an unused hosted store', async t => {
