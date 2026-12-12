@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#161321">
+  <title>Snacks</title>
+  <style>/* STANDALONE_STYLES */</style>
+</head>
+<body>
+  <main class="stand">
+    <header class="hero">
+      <div>
+        <h1>Snacks</h1>
+        <p>Pick your snacks, pay with Cash App, and pick them up at the stand.</p>
+      </div>
+      <div class="hero-art" data-hero-art aria-hidden="true"></div>
+    </header>
+
+    <section class="menu-section" aria-labelledby="menu-title">
+      <h2 id="menu-title" tabindex="-1">Menu</h2>
+      <p class="note" data-menu-note role="status">Loading the menu…</p>
+      <button type="button" data-retry hidden>Reload menu</button>
+      <div class="menu" data-menu></div>
+      <a class="button primary cart-link" href="#checkout" data-cart-link hidden>View order</a>
+    </section>
+
+    <section class="panel checkout" id="checkout" aria-labelledby="checkout-title" tabindex="-1" hidden>
+      <div>
+        <h2 id="checkout-title">Your order</h2>
+        <ul class="rows" data-cart></ul>
+        <p class="total">Total <strong data-total>$0.00</strong></p>
+      </div>
+      <form data-order class="form">
+        <div data-review hidden>
+          <p class="note" data-review-note role="status"></p>
+          <button type="button" data-review-cart>Review updated menu</button>
+        </div>
+        <fieldset data-recipients><legend>Pay to</legend><div class="tags" data-tags></div></fieldset>
+        <div class="payment" data-payment>
+          <div data-qr hidden></div>
+          <div><p>Scan the QR code or open Cash App. Send exactly <strong data-total>$0.00</strong>.</p>
+            <a class="button primary" data-cashapp target="_blank" rel="noopener noreferrer">Open Cash App</a></div>
+        </div>
+        <label>Your name<input name="name" maxlength="60" autocomplete="name" required></label>
+        <label>Cash App name you paid from<input name="payer" maxlength="40" placeholder="$yourname" required></label>
+        <button class="primary" type="submit">I paid · Place order</button>
+        <p class="note">We confirm every payment before pickup.</p>
+        <p class="note" data-order-note role="status"></p>
+      </form>
+    </section>
+
+    <div class="bottom">
+      <section class="panel" aria-labelledby="receipt-title">
+        <h2 id="receipt-title">Your preorders</h2>
+        <p class="note" data-receipt-note role="status">Orders placed on this device will appear here.</p>
+        <p class="note" data-receipt-refresh-note role="status"></p>
+        <ul class="rows" data-receipts></ul>
+        <button type="button" data-refresh hidden>Refresh status</button>
+      </section>
+      <section class="panel" aria-labelledby="request-title">
+        <h2 id="request-title">Request a snack</h2>
+        <form data-request class="form">
+          <label>Snack name<input name="title" maxlength="120" required></label>
+          <label><span>Details <span class="note">(optional)</span></span><textarea name="details" maxlength="2000" rows="2"></textarea></label>
+          <button type="submit">Send request</button>
+          <p class="note" data-request-note role="status"></p>
+        </form>
+      </section>
+    </div>
+
+    <details class="management" id="manage" data-management>
+      <summary>Manage stand</summary>
+      <form data-admin-login class="form">
+        <label>Admin key<input type="password" name="key" required autocomplete="current-password"></label>
+        <button type="submit">Sign in</button>
+      </form>
+      <p class="note" data-admin-note role="status"></p>
+      <div data-admin hidden></div>
+    </details>
+    <noscript><p class="note">Enable JavaScript to use the snack stand.</p></noscript>
+  </main>
+  <script>/* STANDALONE_SCRIPT */</script>
+</body>
+</html>

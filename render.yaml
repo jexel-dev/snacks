@@ -1,0 +1,20 @@
+services:
+  - type: web
+    name: prismdev3-snacks
+    runtime: node
+    plan: 0.5c-512mb
+    region: ohio
+    buildCommand: npm ci && npm run build
+    startCommand: npm start
+    healthCheckPath: /healthz
+    disk:
+      name: snacks-data
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: SNACKS_DATA_FILE
+        value: /var/data/stand.json
+      - key: SNACKS_ADMIN_KEY
+        generateValue: true
+      - key: SNACKS_CASHTAGS
+        sync: false
